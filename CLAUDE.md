@@ -45,7 +45,7 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
   `measure.ts` runs `analyze()` in `analysis.worker.ts`, `dynamics.worklet.ts` hosts the DSP classes and meters,
   `sample-rate.ts` reads a file's own rate from its header (mp3/WAV/FLAC), `auto.ts` = render loops (`driveForTarget`
   for `l`, `autoMaster` = plan → Drive → ease once if dynamics fail, `shootout` = three styles each rendered to −14),
-  `tracks.ts` (`fetchTrack`)
+  `tracks.ts` (`fetchTrack`, `listTracks`; the list exists only on the dev server)
 - `src/album/view.ts`: the Album tab (batch auto-master, loudness spread, join previews, export in order)
 - `src/desk/`: the UI (plain DOM, no framework). `desk.ts` (Desk class, keys, render at rAF), `nav.ts` (pure
   knob selection), `dom.ts` helpers, `storage.ts` (localStorage, always read back through a validator)
