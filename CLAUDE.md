@@ -7,6 +7,8 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 
 - `just check`: typecheck + eslint + vitest (run before ending a turn; prek runs the same)
 - `just coverage`: the tests with v8 line coverage; fails under 85% (`vite.config.ts`). CI runs it on every PR.
+- `just lighthouse`: build, then fail under 95 in performance, accessibility or best practices (median of 3 mobile runs
+  after a warm-up). `.github/workflows/lighthouse.yml` runs it on PRs. Same script as music-shader's `tools/lighthouse-floor.ts`.
 - `just dev`: dev server on 127.0.0.1:5174 (5173 is music-shader's); reachable from Windows Chrome via WSL localhost forwarding.
   Songs come from `MUSIC_DIR` (default `../deluge-quest/web/public/audio`).
 - `just analyze <file> [--json]`: metrics report for one song (ffmpeg decodes to f32 PCM)
@@ -53,7 +55,7 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 - `src/drills/`: `drills.ts` (pure: levels, questions, progress, loudness match), `player.ts`, `view.ts`
 - `src/export/wav.ts`: PCM WAV encoder (pure)
 - `src/main.ts`: routes `/` to the Desk, `/?render=1` to the offline render used by `tools/render.ts`, `/?auto=1` to auto-master
-- `tools/`: CLIs (`analyze`, `crosscheck`, `render`, `export`, `shot`, `automaster`); `chrome.ts` = headless Chrome + Vite
+- `tools/`: CLIs (`analyze`, `crosscheck`, `render`, `export`, `shot`, `automaster`, `lighthouse`); `chrome.ts` = headless Chrome + Vite
   (+ `pullChannels`), `compare.ts` = before/after table, `ffmpeg.ts` (+ `writeWav`)
 
 ## Conventions

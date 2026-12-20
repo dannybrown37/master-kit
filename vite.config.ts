@@ -140,7 +140,7 @@ export default defineConfig({
       thresholds: { lines: 85 },
     },
     projects: [
-      { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/**/*.browser.test.ts"] } },
+      { extends: true, test: { name: "unit", include: ["{src,tools}/**/*.test.ts"], exclude: ["src/**/*.browser.test.ts"] } },
       {
         extends: true,
         test: {

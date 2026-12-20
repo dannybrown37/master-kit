@@ -20,6 +20,7 @@ just install                     # npm ci (pinned deps)
 just dev                         # the app on http://localhost:5174 (songs from MUSIC_DIR); `just open` opens Windows Chrome
 just check                       # typecheck + eslint + vitest
 just analyze "song.mp3"          # loudness / peaks / dynamics / tonal balance report (--json too)
+just lighthouse                  # build, then fail under 95 in performance / accessibility / best practices (CI runs it on PRs)
 just crosscheck [files...]       # our meters vs ffmpeg ebur128 (no args: EBU test signals)
 just render "<track>" --set '{"limDrive":3}' --wav out/x.wav   # master in headless Chrome, before/after table
 just render "<track>" --live 8   # drive the realtime Desk with keys (A/B, bypass, knob)
