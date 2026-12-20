@@ -477,6 +477,8 @@ export class Desk {
     dialog.addEventListener("keydown", (ev) => {
       if (ev.key === "?") {
         ev.preventDefault();
+        // The desk's own handler would see the list closed and open it again.
+        ev.stopPropagation();
         dialog.close();
       }
     });

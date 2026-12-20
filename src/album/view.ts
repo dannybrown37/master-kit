@@ -133,11 +133,11 @@ export class AlbumView {
   private async run(task: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     this.cancelled = false;
+    this.flash = "";
     try {
       await task();
     } catch (err: unknown) {
-      this.busy = "";
-      this.setStatus(err instanceof Error ? err.message : String(err));
+      this.flash = err instanceof Error ? err.message : String(err);
     } finally {
       this.busy = "";
       this.render();

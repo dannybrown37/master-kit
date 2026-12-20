@@ -6,6 +6,7 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 ## Commands
 
 - `just check`: typecheck + eslint + vitest (run before ending a turn; prek runs the same)
+- `just coverage`: the tests with v8 line coverage; fails under 85% (`vite.config.ts`). CI runs it on every PR.
 - `just dev`: dev server on 127.0.0.1:5174 (5173 is music-shader's); reachable from Windows Chrome via WSL localhost forwarding.
   Songs come from `MUSIC_DIR` (default `../deluge-quest/web/public/audio`).
 - `just analyze <file> [--json]`: metrics report for one song (ffmpeg decodes to f32 PCM)
@@ -72,6 +73,9 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 - Web Audio `BiquadFilterNode` Q is in dB for `highpass`/`lowpass` (linear for peaking); see `BUTTERWORTH_Q_DB`.
 - Delivery targets live in `src/analysis/targets.ts`; tonal bands in `BANDS` (`spectrum.ts`).
 - Tests: vitest with `it.each` tables; synthetic audio from `src/analysis/test-signals.ts`.
+  `*.test.ts` run in Node. `*.browser.test.ts` run in the installed headless Chrome with the real engine, worklets and DOM
+  (helpers in `src/test-browser.ts`); use them for anything touching Web Audio or the UI. Worklet and worker code runs on
+  other threads, where coverage can't see it, so those two files also have Node tests.
   Fade test tones (`faded`) when measuring true peak: a hard onset rings above the steady-state peak.
 - UI changes: `just shot <track> [--play S] [--keys ...] [--query drills=1]` and look at both PNGs.
   The mobile PNG must be 780 px wide (390 @2x); wider means something overflows the phone screen.

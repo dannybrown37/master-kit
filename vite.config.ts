@@ -3,6 +3,7 @@ import { createReadStream, existsSync, mkdtempSync, readdirSync, rmSync, statSyn
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
 import { REMUX_HEADER, parseRemuxUpload } from "./src/master/video.ts";
@@ -128,5 +129,36 @@ export default defineConfig({
   plugins: [musicLibrary(process.env.MUSIC_DIR ?? "../deluge-quest/web/public/audio"), videoRemux()],
   server: { port: 5174, strictPort: true },
   worker: { format: "es" },
-  test: { include: ["src/**/*.test.ts"] },
+  test: {
+    // The DSP tests are CPU-heavy and the browser ones play and render real audio; v8 coverage slows both past 5 s.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/test-*.ts"],
+      thresholds: { lines: 85 },
+    },
+    projects: [
+      { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/**/*.browser.test.ts"] } },
+      {
+        extends: true,
+        test: {
+          name: "browser",
+          include: ["src/**/*.browser.test.ts"],
+          // `server.strictPort` above is for the dev server; two test runs at once must not collide.
+          api: { strictPort: false },
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: false,
+            viewport: { width: 1280, height: 900 },
+            // The installed Chrome, as in tools/chrome.ts: no browser download, and real Web Audio and codecs.
+            provider: playwright({ launchOptions: { channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] } }),
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+    ],
+  },
 });

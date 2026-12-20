@@ -21,6 +21,10 @@ open:
 test:
     npm test
 
+# Tests with line coverage (85% floor in vite.config.ts; CI runs this)
+coverage:
+    npm run coverage
+
 # Typecheck + lint + tests
 check:
     npm run typecheck
