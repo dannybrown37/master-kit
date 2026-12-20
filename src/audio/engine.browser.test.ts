@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings, noBypass } from "../master/settings.ts";
-import { rms, scaled, songChannels, wav } from "../test-browser.ts";
+import { RATE, rms, scaled, songChannels, wav } from "../test-browser.ts";
 import { DYNAMICS, Engine, SPECTRUM_BINS } from "./engine.ts";
 
 const SONG = songChannels(8);
@@ -162,7 +162,13 @@ describe("what you hear", () => {
   });
 
   it("fades the end of the song with the Edges knob, and lets go when paused", async () => {
-    await loadSong();
+    // The fade follows the sound, not the file: silence after it keeps the song playing however late a busy machine looks.
+    const padded = SONG.map((c) => {
+      const out = new Float32Array(c.length + 60 * RATE);
+      out.set(c);
+      return out;
+    });
+    await engine.load(wav(padded));
     engine.set("edgeFadeOutMs", 4000);
     await engine.seek(5);
     await engine.play();
