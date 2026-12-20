@@ -35,6 +35,10 @@ check:
 build:
     npm run build
 
+# Build, then fail under 95 in Lighthouse performance, accessibility or best practices (CI runs this on PRs)
+lighthouse: build
+    node tools/lighthouse.ts dist
+
 # Loudness / peak / dynamics / tonal-balance report for a song: just analyze <file> [--json]
 analyze *args:
     @node tools/analyze.ts "$@"
