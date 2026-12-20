@@ -323,7 +323,10 @@ export class Engine {
     source.onended = (): void => {
       if (this.source !== source) return;
       this.source = null;
-      this.transport.pause(this.ctx.currentTime);
+      const now = this.ctx.currentTime;
+      this.transport.pause(now);
+      // "ended" can arrive just before the clock gets there; without this, the next play is only that last sliver.
+      this.transport.seek(this.transport.duration, now);
       this.onChange(this.state);
     };
     source.start(at, from);
