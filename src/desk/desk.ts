@@ -165,6 +165,12 @@ export function channelsOf(buffer: AudioBuffer): Float32Array[] {
   return Array.from({ length: Math.max(2, buffer.numberOfChannels) }, (_, c) => buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)));
 }
 
+/** Fetched on first use, to keep the first load small. */
+export const views = {
+  drills: () => import("../drills/view.ts"),
+  album: () => import("../album/view.ts"),
+};
+
 export class Desk {
   readonly root: HTMLElement;
   protected readonly engine: Engine;
@@ -554,7 +560,8 @@ export class Desk {
     ];
   }
 
-  setMode(mode: Mode): void {
+  /** Resolves once the view is up; Drills and Album are fetched the first time. */
+  async setMode(mode: Mode): Promise<void> {
     if (mode === this.mode) return;
     this.mode = mode;
     if (mode !== "desk") {
@@ -562,17 +569,30 @@ export class Desk {
       this.shoot = null;
       this.engine.pause();
     }
-    if (mode === "drills") this.run(this.openDrills());
-    else this.drills?.leave();
-    if (mode === "album") this.run(this.openAlbum());
-    else this.album?.leave();
+    if (mode !== "drills") this.drills?.leave();
+    if (mode !== "album") this.album?.leave();
     this.schedule();
+    if (mode === "drills") await this.run(this.openDrills());
+    if (mode === "album") await this.run(this.openAlbum());
+  }
+
+  /** Old code files vanish when a new version is deployed, so a tab left open can fail here. */
+  private async fetchView<T>(mode: Mode, name: string, load: () => Promise<T>): Promise<T | null> {
+    try {
+      return await load();
+    } catch (err: unknown) {
+      console.error(err);
+      if (this.mode === mode) await this.setMode("desk");
+      this.say(`${name} didn't load: check your connection, then reload the page`, true);
+      return null;
+    }
   }
 
   private async openDrills(): Promise<void> {
-    const { DrillView } = await import("../drills/view.ts");
+    const code = await this.fetchView("drills", "Drills", views.drills);
+    if (!code) return;
     if (!this.drills) {
-      this.drills = new DrillView(this.engine.ctx, () => this.engine.loaded);
+      this.drills = new code.DrillView(this.engine.ctx, () => this.engine.loaded);
       this.helpEl.before(this.drills.el);
     }
     this.schedule();
@@ -580,13 +600,14 @@ export class Desk {
   }
 
   private async openAlbum(): Promise<void> {
-    const { AlbumView } = await import("../album/view.ts");
+    const code = await this.fetchView("album", "Album", views.album);
+    if (!code) return;
     if (!this.album) {
-      this.album = new AlbumView(this.engine.ctx, this.tracks, {
+      this.album = new code.AlbumView(this.engine.ctx, this.tracks, {
         pauseDesk: () => this.engine.pause(),
         openInDesk: (track) => {
-          this.setMode("desk");
-          this.run(this.loadTrack(track));
+          void this.setMode("desk");
+          void this.run(this.loadTrack(track));
         },
       });
       this.helpEl.before(this.album.el);
@@ -673,8 +694,8 @@ export class Desk {
     if (Math.abs(db - this.state.referenceDb) > 0.05) this.engine.setReferenceMatch(db);
   }
 
-  protected run(p: Promise<unknown> | unknown): void {
-    Promise.resolve(p).catch((err: unknown) => this.say(err instanceof Error ? err.message : String(err), true));
+  protected run(p: Promise<unknown> | unknown): Promise<unknown> {
+    return Promise.resolve(p).catch((err: unknown) => this.say(err instanceof Error ? err.message : String(err), true));
   }
 
   protected say(text: string, error = false): void {

@@ -43,6 +43,11 @@ afterEach(async () => {
 });
 
 describe("the Desk", () => {
+  it("is ready with ?drills only once Drills can take keys", async () => {
+    expect(await visit(`track=${SONG}&drills=1`)).toBe("ready");
+    expect(document.querySelector(".panel.drill")).not.toBeNull();
+  });
+
   it("opens the asked-for song with the URL's knobs", async () => {
     expect(await visit(`track=${SONG}&set=${encodeURIComponent('{"limDrive":4}')}`)).toBe("ready");
     expect(window.__engine?.state.settings.limDrive).toBe(4);

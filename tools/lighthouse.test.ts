@@ -89,6 +89,10 @@ test("medians are per category, so one odd run does not decide", () => {
   );
 });
 
+test("no floor is lowered: only ever raise these numbers", () => {
+  expect(FLOORS).toEqual(scores(96, 100, 100));
+});
+
 describe("failing", () => {
   test.each<[string, Scores, Category[], Category[]]>([
     ["all at the floor", { ...FLOORS }, [...CATEGORIES], []],
