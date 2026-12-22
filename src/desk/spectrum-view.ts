@@ -47,6 +47,9 @@ function hz(f: number): string {
   return f >= 1000 ? `${f / 1000}k` : `${f}`;
 }
 
+const legendText = (main: string, ghost: string): string =>
+  `bars: ${main} · line: ${ghost} (loudness-matched, +${ANALYSER_TILT_DB_PER_OCT} dB/oct tilt) · white: EQ (±${EQ_RANGE_DB} dB): drag dots, wheel = Q, double-click = 0 dB`;
+
 export class SpectrumView {
   readonly el: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -66,7 +69,7 @@ export class SpectrumView {
     onWheel(band: number, steps: number): void;
   }) {
     this.canvas = h("canvas");
-    this.legend = h("p", "dim legend");
+    this.legend = h("p", "dim legend", legendText("master", "original"));
     this.el = h("section", "panel spectrum", h("h2", "", "Spectrum & EQ"), this.legend, h("div", "plot", this.canvas));
     const local = (ev: MouseEvent): { x: number; y: number } => {
       const r = this.canvas.getBoundingClientRect();
@@ -116,7 +119,7 @@ export class SpectrumView {
     if (width === 0 || height === 0) return;
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
-    this.legend.textContent = `bars: ${frame.main.label} · line: ${frame.ghost.label} (loudness-matched, +${ANALYSER_TILT_DB_PER_OCT} dB/oct tilt) · white: EQ (±${EQ_RANGE_DB} dB): drag dots, wheel = Q, double-click = 0 dB`;
+    this.legend.textContent = legendText(frame.main.label, frame.ghost.label);
     const g = this.canvas.getContext("2d");
     if (!g) return;
     g.clearRect(0, 0, width, height);

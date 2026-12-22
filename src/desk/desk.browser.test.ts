@@ -6,6 +6,7 @@ import { fileSampleRate } from "../audio/sample-rate.ts";
 import { $, buttonNamed, catchDownloads, choose, drawn, dropFile, giveFile, message, mountDesk, press, scaled, serveLibrary, songChannels, wav } from "../test-browser.ts";
 import type { Mounted } from "../test-browser.ts";
 import "./desk.css";
+import { views } from "./desk.ts";
 import { loadSettings, loadTaste, saveSettings } from "./storage.ts";
 
 const SONG = "Night Bus [2024, edm].wav";
@@ -49,6 +50,19 @@ afterEach(async () => {
   await page.close();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("shows the knobs a frame before it draws the spectrum, which is slow to set up", async () => {
+  await page.close();
+  page = await mountDesk([]);
+  const { width: undrawn } = document.createElement("canvas");
+  await new Promise((r) => requestAnimationFrame(r));
+  expect($(".panel.module.active .knob .value").textContent).toBe("100 Hz");
+  expect($<HTMLCanvasElement>(".spectrum canvas").width).toBe(undrawn);
+  const legend = $(".spectrum .legend").textContent;
+  expect(legend).toContain("bars: master");
+  await vi.waitFor(() => expect($<HTMLCanvasElement>(".spectrum canvas").width).not.toBe(undrawn));
+  expect($(".spectrum .legend").textContent).toBe(legend);
 });
 
 describe("opening a song", () => {
@@ -532,6 +546,41 @@ describe("modes", () => {
     expect(buttonNamed(name).className).toBe("on");
     buttonNamed("Desk").click();
     await drawn();
+    expect($(".desk").hidden).toBe(false);
+  });
+
+  it.each([
+    ["Drills", ".panel.drill"],
+    ["Album", ".panel.album"],
+  ])("loads %s on first use, and reuses it", async (name, view) => {
+    expect(document.querySelector(view)).toBeNull();
+    buttonNamed(name).click();
+    await vi.waitFor(() => expect($(view).hidden).toBe(false), SLOW);
+    const first = $(view);
+    buttonNamed("Desk").click();
+    await vi.waitFor(() => expect(first.hidden).toBe(true));
+    buttonNamed(name).click();
+    await vi.waitFor(() => expect(first.hidden).toBe(false));
+    expect(document.querySelectorAll(view)).toHaveLength(1);
+  });
+
+  it.each([
+    ["Drills", "drills"],
+    ["Album", "album"],
+  ] as const)("goes back to the Desk when %s can't be fetched", async (name, view) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(views, view).mockRejectedValue(new TypeError("Failed to fetch dynamically imported module"));
+    buttonNamed(name).click();
+    await say(`${name} didn't load: check your connection, then reload the page`);
+    await drawn();
+    expect($(".desk").hidden).toBe(false);
+    expect(buttonNamed("Desk").className).toBe("on");
+  });
+
+  it("stays on the Desk when you leave before Drills has loaded", async () => {
+    buttonNamed("Drills").click();
+    buttonNamed("Desk").click();
+    await vi.waitFor(() => expect($(".panel.drill").hidden).toBe(true), SLOW);
     expect($(".desk").hidden).toBe(false);
   });
 });

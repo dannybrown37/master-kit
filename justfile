@@ -35,7 +35,7 @@ check:
 build:
     npm run build
 
-# Build, then fail under 95 in Lighthouse performance, accessibility or best practices (CI runs this on PRs)
+# Build, then fail under the Lighthouse floors in tools/lighthouse.ts (CI runs this on PRs)
 lighthouse: build
     node tools/lighthouse.ts dist
 

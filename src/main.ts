@@ -100,7 +100,7 @@ async function deskMode(): Promise<void> {
   window.__engine = engine;
   const desk = new Desk($("app"), engine, await listTracks());
   await desk.start(params.get("track"), params.has("set") ? settingsFromUrl() : null, params.get("ref"));
-  if (params.has("drills")) desk.setMode("drills");
+  if (params.has("drills")) await desk.setMode("drills");
   if (params.has("autoplay")) await engine.play();
 }
 

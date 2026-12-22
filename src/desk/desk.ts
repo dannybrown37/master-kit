@@ -33,8 +33,8 @@ import { parseSession, safeBaseName, sessionFileName, toSession } from "../maste
 import { applyEdges } from "../dsp/edges.ts";
 import { encodeWav } from "../export/wav.ts";
 import type { BitDepth } from "../export/wav.ts";
-import { AlbumView } from "../album/view.ts";
-import { DrillView } from "../drills/view.ts";
+import type { AlbumView } from "../album/view.ts";
+import type { DrillView } from "../drills/view.ts";
 import { trackUrl } from "../audio/tracks.ts";
 import { pickAudioFile, songTitle } from "../master/library.ts";
 import { REMUX_HEADER, SYNC_LOCKED_KEYS, assertSameLength, isVideoName, remuxOutcome, videoExportName } from "../master/video.ts";
@@ -165,6 +165,12 @@ export function channelsOf(buffer: AudioBuffer): Float32Array[] {
   return Array.from({ length: Math.max(2, buffer.numberOfChannels) }, (_, c) => buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)));
 }
 
+/** Fetched on first use, to keep the first load small. */
+export const views = {
+  drills: () => import("../drills/view.ts"),
+  album: () => import("../album/view.ts"),
+};
+
 export class Desk {
   readonly root: HTMLElement;
   protected readonly engine: Engine;
@@ -227,6 +233,8 @@ export class Desk {
   private message = "";
   private messageIsError = false;
   private pending = false;
+  /** The first render has reached the screen. */
+  private painted = false;
 
   private readonly tracks: string[];
   private readonly palette = new Palette();
@@ -280,8 +288,9 @@ export class Desk {
   private readonly scoreEl: HTMLElement;
   protected readonly lower: HTMLElement;
   protected readonly deskEl: HTMLElement;
-  private readonly drills: DrillView;
-  private readonly album: AlbumView;
+  /** Drills and Album load when first opened, so the Desk starts sooner. */
+  private drills: DrillView | null = null;
+  private album: AlbumView | null = null;
   private readonly modeButtons: Record<Mode, HTMLButtonElement>;
   private mode: Mode = "desk";
 
@@ -340,14 +349,6 @@ export class Desk {
       h("div", "group", auto, this.measureButton, this.exportButton, this.shaderButton),
     );
 
-    this.drills = new DrillView(engine.ctx, () => engine.loaded);
-    this.album = new AlbumView(engine.ctx, tracks, {
-      pauseDesk: () => engine.pause(),
-      openInDesk: (track) => {
-        this.setMode("desk");
-        this.run(this.loadTrack(track));
-      },
-    });
     this.modeButtons = {
       desk: button("Desk", () => this.setMode("desk"), "d: switch desk / drills"),
       drills: button("Drills", () => this.setMode("drills"), "d: switch desk / drills"),
@@ -456,7 +457,7 @@ export class Desk {
     this.lower = h("div", "lower", this.scoreEl);
     this.helpEl = h("footer", "foot", h("kbd", "", "/"), " commands · ", h("kbd", "", "?"), " every key · ", h("kbd", "", "Tab"), " ", h("kbd", "", "1–7"), " modules · ", h("kbd", "", "↑↓"), " knob · ", h("kbd", "", "←→"), " turn it");
 
-    root.replaceChildren(h("div", "app", header, this.toolbar, this.messageEl, this.shootEl, this.deskEl, this.lower, this.drills.el, this.album.el, this.helpEl), this.palette.el, this.keysDialog);
+    root.replaceChildren(h("div", "app", header, this.toolbar, this.messageEl, this.shootEl, this.deskEl, this.lower, this.helpEl), this.palette.el, this.keysDialog);
     engine.onChange = (s): void => {
       this.state = s;
       this.schedule();
@@ -559,7 +560,8 @@ export class Desk {
     ];
   }
 
-  setMode(mode: Mode): void {
+  /** Resolves once the view is up; Drills and Album are fetched the first time. */
+  async setMode(mode: Mode): Promise<void> {
     if (mode === this.mode) return;
     this.mode = mode;
     if (mode !== "desk") {
@@ -567,11 +569,51 @@ export class Desk {
       this.shoot = null;
       this.engine.pause();
     }
-    if (mode === "drills") this.run(this.drills.enter());
-    else this.drills.leave();
-    if (mode === "album") this.album.render();
-    else this.album.leave();
+    if (mode !== "drills") this.drills?.leave();
+    if (mode !== "album") this.album?.leave();
     this.schedule();
+    if (mode === "drills") await this.run(this.openDrills());
+    if (mode === "album") await this.run(this.openAlbum());
+  }
+
+  /** Old code files vanish when a new version is deployed, so a tab left open can fail here. */
+  private async fetchView<T>(mode: Mode, name: string, load: () => Promise<T>): Promise<T | null> {
+    try {
+      return await load();
+    } catch (err: unknown) {
+      console.error(err);
+      if (this.mode === mode) await this.setMode("desk");
+      this.say(`${name} didn't load: check your connection, then reload the page`, true);
+      return null;
+    }
+  }
+
+  private async openDrills(): Promise<void> {
+    const code = await this.fetchView("drills", "Drills", views.drills);
+    if (!code) return;
+    if (!this.drills) {
+      this.drills = new code.DrillView(this.engine.ctx, () => this.engine.loaded);
+      this.helpEl.before(this.drills.el);
+    }
+    this.schedule();
+    if (this.mode === "drills") await this.drills.enter();
+  }
+
+  private async openAlbum(): Promise<void> {
+    const code = await this.fetchView("album", "Album", views.album);
+    if (!code) return;
+    if (!this.album) {
+      this.album = new code.AlbumView(this.engine.ctx, this.tracks, {
+        pauseDesk: () => this.engine.pause(),
+        openInDesk: (track) => {
+          void this.setMode("desk");
+          void this.run(this.loadTrack(track));
+        },
+      });
+      this.helpEl.before(this.album.el);
+    }
+    this.schedule();
+    this.album.render();
   }
 
   async start(initialTrack: string | null, urlSettings: Settings | null, initialReference: string | null = null): Promise<void> {
@@ -652,8 +694,8 @@ export class Desk {
     if (Math.abs(db - this.state.referenceDb) > 0.05) this.engine.setReferenceMatch(db);
   }
 
-  protected run(p: Promise<unknown> | unknown): void {
-    Promise.resolve(p).catch((err: unknown) => this.say(err instanceof Error ? err.message : String(err), true));
+  protected run(p: Promise<unknown> | unknown): Promise<unknown> {
+    return Promise.resolve(p).catch((err: unknown) => this.say(err instanceof Error ? err.message : String(err), true));
   }
 
   protected say(text: string, error = false): void {
@@ -693,8 +735,8 @@ export class Desk {
     this.exported = false;
     this.autoSteps = [];
     this.say(name);
-    this.drills.songChanged();
-    if (this.mode === "drills") this.run(this.drills.enter());
+    this.drills?.songChanged();
+    if (this.mode === "drills") this.run(this.openDrills());
     const native = decodeNative(copy, this.engine.ctx.sampleRate);
     this.native = native;
     const buffer = await native;
@@ -1212,8 +1254,8 @@ export class Desk {
     if (ev.key === "d") return () => this.setMode(this.mode === "desk" ? "drills" : "desk");
     if (ev.key === "/") return () => this.openPalette();
     if (ev.key === "?") return () => this.toggleKeys();
-    if (this.mode === "drills") return this.drills.keyAction(ev);
-    if (this.mode === "album") return this.album.keyAction(ev);
+    if (this.mode === "drills") return this.drills?.keyAction(ev) ?? null;
+    if (this.mode === "album") return this.album?.keyAction(ev) ?? null;
     if (this.shoot && !this.shoot.picked) {
       // Blind: only listening keys; the knobs would give the versions away.
       const listening: Record<string, () => unknown> = {
@@ -1288,8 +1330,8 @@ export class Desk {
     /** Not on the Desk: its panels are hidden and skip their drawing. */
     const drilling = this.mode !== "desk";
     for (const el of [this.toolbar, this.deskEl, this.lower, this.helpEl]) el.hidden = drilling;
-    this.drills.el.hidden = this.mode !== "drills";
-    this.album.el.hidden = this.mode !== "album";
+    if (this.drills) this.drills.el.hidden = this.mode !== "drills";
+    if (this.album) this.album.el.hidden = this.mode !== "album";
     for (const m of ["desk", "drills", "album"] as const) this.modeButtons[m].className = this.mode === m ? "on" : "";
     const crumbValue = (b: HTMLButtonElement, text: string, set: boolean): void => {
       const value = b.querySelector(".crumb-value");
@@ -1401,7 +1443,15 @@ export class Desk {
     this.meters.correlation.sub.textContent = Number.isFinite(o.correlation) ? o.correlation.toFixed(2) : "–";
     this.meterSet(this.meters.width, m.sideDb, o.sideDb, "");
 
-    if (!drilling) this.drawSpectrum(current);
+    if (this.painted) {
+      if (!drilling) this.drawSpectrum(current);
+    } else {
+      // Setting up the canvas is the slowest part of the first render, so it waits until the rest is on screen.
+      setTimeout(() => {
+        this.painted = true;
+        this.schedule();
+      });
+    }
 
     const live = this.liveScore();
     this.liveScoreEl.textContent = live
