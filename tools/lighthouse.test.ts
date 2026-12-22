@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   CATEGORIES,
+  FLOORS,
   type Category,
   collectRuns,
   failing,
@@ -90,8 +91,8 @@ test("medians are per category, so one odd run does not decide", () => {
 
 describe("failing", () => {
   test.each<[string, Scores, Category[], Category[]]>([
-    ["all at the floor", scores(95, 95, 95), [...CATEGORIES], []],
-    ["one point under", scores(94, 95, 95), [...CATEGORIES], ["performance"]],
+    ["all at the floor", { ...FLOORS }, [...CATEGORIES], []],
+    ["one point under", { ...FLOORS, performance: FLOORS.performance - 1 }, [...CATEGORIES], ["performance"]],
     ["every category under", scores(10, 20, 30), [...CATEGORIES], [...CATEGORIES]],
     ["low but not gated", scores(40), ["accessibility", "best-practices"], []],
   ])("%s", (_name, median, gate, failed) => {

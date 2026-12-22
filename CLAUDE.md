@@ -7,7 +7,7 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 
 - `just check`: typecheck + eslint + vitest (run before ending a turn; prek runs the same)
 - `just coverage`: the tests with v8 line coverage; fails under 85% (`vite.config.ts`). CI runs it on every PR.
-- `just lighthouse`: build, then fail under 95 in performance, accessibility or best practices (median of 3 mobile runs
+- `just lighthouse`: build, then fail under the floors in `tools/lighthouse.ts` (`FLOORS`: performance 96, the rest 100; median of 3 mobile runs
   after a warm-up). `.github/workflows/lighthouse.yml` runs it on PRs. Same script as music-shader's `tools/lighthouse-floor.ts`.
 - `just dev`: dev server on 127.0.0.1:5174 (5173 is music-shader's); reachable from Windows Chrome via WSL localhost forwarding.
   Songs come from `MUSIC_DIR` (default `../deluge-quest/web/public/audio`).
@@ -52,6 +52,8 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 - `src/album/view.ts`: the Album tab (batch auto-master, loudness spread, join previews, export in order)
 - `src/desk/`: the UI (plain DOM, no framework). `desk.ts` (Desk class, keys, render at rAF), `nav.ts` (pure
   knob selection), `dom.ts` helpers, `storage.ts` (localStorage, always read back through a validator)
+- `src/desk/desk.ts` start-up: `src/drills/` and `src/album/` load on first use (`openDrills`, `openAlbum`), and the spectrum canvas is first
+  drawn after the first render is on screen (`painted`). Keep it that way: it is what holds the Lighthouse score.
 - `src/drills/`: `drills.ts` (pure: levels, questions, progress, loudness match), `player.ts`, `view.ts`
 - `src/export/wav.ts`: PCM WAV encoder (pure)
 - `src/main.ts`: routes `/` to the Desk, `/?render=1` to the offline render used by `tools/render.ts`, `/?auto=1` to auto-master
