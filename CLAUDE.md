@@ -62,6 +62,8 @@ Mastering only (no stems). Danny does all git; never init, commit or push.
 
 ## Conventions
 
+- Two TypeScripts: `tsc` is TypeScript 7 (`@typescript/native`); `typescript` is an alias of TypeScript 6, only for typescript-eslint, which needs its API.
+  Drop the alias once typescript-eslint accepts `typescript` 7.
 - Imports use explicit `.ts` extensions (Node runs tools/*.ts with type stripping; no enums or parameter properties).
 - `src/analysis/` and `src/dsp/` must stay DOM-free: they run in Node tests and in AudioWorklets.
   Inputs are `Float32Array[]` channels plus a sample rate.
